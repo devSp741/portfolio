@@ -32,10 +32,22 @@ create policy "Allow delete messages" on contact_messages
   for delete to anon, authenticated using (true);`;
 
 const ENV_KEYS = [
-  { key: "SUPABASE_URL", desc: "Supabase project REST URL" },
-  { key: "SUPABASE_KEY", desc: "Supabase publishable / service role key" },
-  { key: "ADMIN_SECRET", desc: "Passcode required to unlock /admin console" },
   { key: "NEXT_PUBLIC_SITE_URL", desc: "Live canonical URL (https://satyam75.vercel.app)" },
+  { key: "ADMIN_SECRET", desc: "Passcode required to unlock /admin console" },
+  { key: "SUPABASE_URL", desc: "Supabase project REST URL" },
+  { key: "NEXT_PUBLIC_SUPABASE_URL", desc: "Public Supabase URL (same as SUPABASE_URL)" },
+  { key: "SUPABASE_KEY", desc: "Supabase publishable / service role key" },
+  { key: "NEXT_PUBLIC_SUPABASE_ANON_KEY", desc: "Public Supabase anon/publishable key" },
+  { key: "FIREBASE_PROJECT_ID", desc: "Firebase project ID (developersp-9818b)" },
+  { key: "FIREBASE_CLIENT_EMAIL", desc: "Firebase Admin SDK service account email" },
+  { key: "FIREBASE_PRIVATE_KEY", desc: "Firebase Admin SDK private key (with \\n)" },
+  { key: "NEXT_PUBLIC_FIREBASE_API_KEY", desc: "Firebase Web App API key" },
+  { key: "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN", desc: "Firebase Auth domain" },
+  { key: "NEXT_PUBLIC_FIREBASE_PROJECT_ID", desc: "Firebase Web App project ID" },
+  { key: "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET", desc: "Firebase Storage bucket" },
+  { key: "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID", desc: "Firebase Cloud Messaging sender ID" },
+  { key: "NEXT_PUBLIC_FIREBASE_APP_ID", desc: "Firebase Web App ID" },
+  { key: "NEXT_PUBLIC_FIREBASE_VAPID_KEY", desc: "Web Push certificate VAPID key pair" },
 ];
 
 /**

@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useAdminAuth } from "../../context/admin-auth-context";
+import { isFirebaseClientConfigured, listenForegroundFcmMessages } from "../../lib/firebase-client";
 import { ContactMessage } from "../../lib/messages";
 import { useToast } from "../toast";
 import { AdminAnalytics } from "./admin-analytics";
 import { AdminDatabase } from "./admin-database";
 import { AdminInbox } from "./admin-inbox";
 import { AdminLogin } from "./admin-login";
+import { AdminNotifications } from "./admin-notifications";
 import { AdminSettings } from "./admin-settings";
 import { AdminSidebar } from "./admin-sidebar";
 import { AdminTopbar } from "./admin-topbar";
@@ -96,6 +98,30 @@ export function AdminShell() {
       isMounted = false;
     };
   }, [isHydrated, isAuthenticated, getAuthHeaders, logout]);
+
+  // Listen for live foreground FCM notifications while admin console is open
+  useEffect(() => {
+    if (!isHydrated || !isAuthenticated || !isFirebaseClientConfigured()) return;
+
+    let unsubscribe = () => {};
+    let cancelled = false;
+
+    listenForegroundFcmMessages(({ title, body }) => {
+      toast.info(title, body);
+      fetchMessages(false);
+    }).then((unsub) => {
+      if (cancelled) {
+        unsub();
+      } else {
+        unsubscribe = unsub;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [isHydrated, isAuthenticated, toast, fetchMessages]);
 
   const handleLogin = async (code: string) => {
     const result = await login(code);
@@ -204,6 +230,10 @@ export function AdminShell() {
 
           {activeSection === "analytics" && <AdminAnalytics messages={messages} />}
 
+          {activeSection === "notifications" && (
+            <AdminNotifications getAuthHeaders={getAuthHeaders} />
+          )}
+
           {activeSection === "database" && (
             <AdminDatabase
               isSupabaseConnected={isSupabaseConnected}
@@ -217,4 +247,3 @@ export function AdminShell() {
     </div>
   );
 }
-

@@ -1,4 +1,4 @@
-export type AdminSectionId = "inbox" | "analytics" | "database" | "settings";
+export type AdminSectionId = "inbox" | "analytics" | "notifications" | "database" | "settings";
 
 export type MessageFilterStatus = "all" | "unread" | "read";
 
@@ -20,6 +20,11 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     description: "Breakdown of topics, estimated budgets, and response rate",
   },
   {
+    id: "notifications",
+    label: "Push Alerts",
+    description: "Firebase FCM device notifications when visitors contact you",
+  },
+  {
     id: "database",
     label: "Database",
     description: "Supabase connection status, table SQL, and env guide",
@@ -30,4 +35,3 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     description: "Centralized portfolio identity, email, and social links",
   },
 ];
-

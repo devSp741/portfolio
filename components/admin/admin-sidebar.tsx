@@ -5,6 +5,7 @@ import Link from "next/link";
 import siteData from "../../data/site.json";
 import {
   BarChart3,
+  Bell,
   Database,
   ExternalLink,
   Inbox,
@@ -27,6 +28,7 @@ interface AdminSidebarProps {
 const SECTION_ICONS: Record<AdminSectionId, React.ReactNode> = {
   inbox: <Inbox size={16} aria-hidden="true" />,
   analytics: <BarChart3 size={16} aria-hidden="true" />,
+  notifications: <Bell size={16} aria-hidden="true" />,
   database: <Database size={16} aria-hidden="true" />,
   settings: <Settings size={16} aria-hidden="true" />,
 };

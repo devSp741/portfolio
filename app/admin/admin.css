@@ -1298,13 +1298,110 @@
 }
 
 /* --------------------------------------------------
+   Push Notifications Panel
+   -------------------------------------------------- */
+.admin-notif-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-width: 0;
+  gap: 12px;
+}
+
+.admin-notif-guide {
+  border-color: rgba(250, 173, 20, 0.35);
+}
+
+.admin-steps-list {
+  margin: 12px 0 14px;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #dbe2ec;
+}
+
+.admin-missing-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.admin-missing-keys code {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 103, 93, 0.32);
+  background: rgba(255, 103, 93, 0.08);
+  color: #ff887d;
+  font-size: 11px;
+  word-break: break-all;
+}
+
+.admin-notif-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.admin-devices-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.admin-device-row {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(155, 171, 193, 0.12);
+  background: #0a1018;
+}
+
+.admin-device-meta {
+  min-width: 0;
+  flex: 1 1 200px;
+  display: grid;
+  gap: 4px;
+}
+
+.admin-device-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-device-title strong {
+  font-size: 13px;
+  color: #f4f6fa;
+}
+
+.admin-device-meta code {
+  font-size: 11px;
+  color: #93c5fd;
+  word-break: break-all;
+}
+
+.admin-device-meta > span {
+  font-size: 11px;
+  color: var(--muted-2, #7f8b9d);
+}
+
+/* --------------------------------------------------
    Responsive Breakpoints (Tablet & Mobile)
    -------------------------------------------------- */
 @media (max-width: 1080px) {
   .admin-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .admin-analytics-summary {
+  .admin-analytics-summary,
+  .admin-notif-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -1387,8 +1484,13 @@
     justify-content: center;
   }
 
-  .admin-analytics-summary {
+  .admin-analytics-summary,
+  .admin-notif-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-notif-actions .admin-btn {
+    width: 100%;
   }
 
   .admin-msg-card,

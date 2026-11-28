@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { authenticateAdminRequest } from "../../../../lib/admin-auth";
 import {
   getMessages,
   markMessageRead,
@@ -6,27 +7,8 @@ import {
   isSupabaseConfigured,
 } from "../../../../lib/messages";
 
-function authenticate(request: Request): boolean {
-  const adminSecret = process.env.ADMIN_SECRET || "satyam2026";
-  const authHeader = request.headers.get("authorization");
-  const xAdminKey = request.headers.get("x-admin-key");
-
-  if (xAdminKey && xAdminKey === adminSecret) {
-    return true;
-  }
-
-  if (authHeader) {
-    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-    if (token === adminSecret) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
 export async function GET(request: Request) {
-  if (!authenticate(request)) {
+  if (!authenticateAdminRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -46,7 +28,7 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  if (!authenticate(request)) {
+  if (!authenticateAdminRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -66,7 +48,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!authenticate(request)) {
+  if (!authenticateAdminRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -84,4 +66,3 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Failed to delete message" }, { status: 500 });
   }
 }
-
