@@ -1,14 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { detectDeviceLabel, requestBrowserFcmToken } from "../../lib/firebase-client";
+import {
+  clearStoredFcmToken,
+  detectDeviceLabel,
+  getExistingBrowserFcmToken,
+  getStoredFcmToken,
+  requestBrowserFcmToken,
+  setStoredFcmToken,
+} from "../../lib/firebase-client";
 import { AdminPushToken } from "../../lib/push-tokens";
 import { Bell, BellRing, Check, Copy, Send, Trash2 } from "../icons";
 import { useToast } from "../toast";
-
-interface AdminNotificationsProps {
-  getAuthHeaders: () => Record<string, string>;
-}
+import { useAdminData } from "./admin-context";
 
 interface PushStatusPayload {
   serverConfigured: boolean;
@@ -40,16 +44,20 @@ create policy "Allow delete admin_fcm_tokens" on admin_fcm_tokens
   for delete to anon, authenticated using (true);`;
 
 /**
- * Manages browser FCM push notification permissions, registered devices, and test alerts.
+ * Manages browser FCM push notification permissions, persistent THIS DEVICE detection,
+ * registered devices list, and test alerts.
  */
-export function AdminNotifications({ getAuthHeaders }: AdminNotificationsProps) {
+export function AdminNotifications() {
+  const { getAuthHeaders } = useAdminData();
   const toast = useToast();
+
   const [status, setStatus] = useState<PushStatusPayload | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isEnabling, setIsEnabling] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
-  const [activeToken, setActiveToken] = useState("");
+  // Restore persisted token immediately so THIS DEVICE badge survives page refreshes
+  const [activeToken, setActiveToken] = useState(() => getStoredFcmToken());
 
   const fetchStatus = useCallback(async () => {
     const res = await fetch("/api/admin/fcm-token", {
@@ -75,9 +83,15 @@ export function AdminNotifications({ getAuthHeaders }: AdminNotificationsProps) 
 
   useEffect(() => {
     let active = true;
-    fetchStatus()
-      .then((data) => {
-        if (active) setStatus(data);
+
+    Promise.all([fetchStatus(), getExistingBrowserFcmToken()])
+      .then(([data, existingBrowserToken]) => {
+        if (!active) return;
+        setStatus(data);
+        if (existingBrowserToken) {
+          setActiveToken(existingBrowserToken);
+          setStoredFcmToken(existingBrowserToken);
+        }
       })
       .catch(() => {
         if (active) {
@@ -92,6 +106,10 @@ export function AdminNotifications({ getAuthHeaders }: AdminNotificationsProps) 
       active = false;
     };
   }, [fetchStatus, toast]);
+
+  const isCurrentDeviceSubscribed = Boolean(
+    activeToken && status?.tokens?.some((t) => t.token === activeToken)
+  );
 
   const handleEnableNotifications = async () => {
     setIsEnabling(true);
@@ -114,8 +132,9 @@ export function AdminNotifications({ getAuthHeaders }: AdminNotificationsProps) 
       }
 
       setActiveToken(fcmToken);
+      setStoredFcmToken(fcmToken);
       toast.success(
-        "Push Notifications Enabled!",
+        isCurrentDeviceSubscribed ? "Device Token Synced!" : "Push Notifications Enabled!",
         `Registered "${deviceLabel}" for instant inquiry alerts.`
       );
       await reloadStatus();
@@ -159,13 +178,17 @@ export function AdminNotifications({ getAuthHeaders }: AdminNotificationsProps) 
     }
   };
 
-  const handleRemoveDevice = async (id: string) => {
+  const handleRemoveDevice = async (item: AdminPushToken) => {
     try {
-      const res = await fetch(`/api/admin/fcm-token?id=${encodeURIComponent(id)}`, {
+      const res = await fetch(`/api/admin/fcm-token?id=${encodeURIComponent(item.id)}`, {
         method: "DELETE",
         headers: getAuthHeaders(),
       });
       if (res.ok) {
+        if (activeToken && item.token === activeToken) {
+          clearStoredFcmToken();
+          setActiveToken("");
+        }
         toast.info("Device Removed", "This browser will no longer receive push alerts.");
         await reloadStatus();
       }
@@ -217,6 +240,8 @@ export function AdminNotifications({ getAuthHeaders }: AdminNotificationsProps) 
           <p className="admin-panel-sub">
             {status?.tableMissing
               ? "Waiting for admin_fcm_tokens table in Supabase."
+              : isCurrentDeviceSubscribed
+              ? "This browser is actively subscribed."
               : "Active browsers subscribed for instant alerts."}
           </p>
         </div>
@@ -277,11 +302,11 @@ export function AdminNotifications({ getAuthHeaders }: AdminNotificationsProps) 
             <BellRing size={16} aria-hidden="true" />
             <h3>Device Notification Controls</h3>
           </div>
-          <span>This Browser</span>
+          <span>{isCurrentDeviceSubscribed ? "Subscribed" : "This Browser"}</span>
         </div>
 
         <p className="admin-panel-sub">
-          Allow notifications on any browser or mobile device where you want instant pop-up alerts whenever someone submits the Contact Us form.
+          Allow notifications on any browser or mobile device where you want instant pop-up alerts whenever someone submits the Contact Us form. On Desktop Chrome, enable &ldquo;Continue running background apps when Google Chrome is closed&rdquo; in Chrome System settings to receive alerts even when all windows are closed.
         </p>
 
         <div className="admin-notif-actions">
@@ -289,11 +314,15 @@ export function AdminNotifications({ getAuthHeaders }: AdminNotificationsProps) 
             type="button"
             disabled={isEnabling || !status?.clientConfigured}
             onClick={handleEnableNotifications}
-            className="admin-btn admin-btn-primary"
+            className={`admin-btn ${isCurrentDeviceSubscribed ? "admin-btn-secondary" : "admin-btn-primary"}`}
           >
             <Bell size={14} aria-hidden="true" />
             <span>
-              {isEnabling ? "Registering Device..." : "Enable Push Notifications"}
+              {isEnabling
+                ? "Registering Device..."
+                : isCurrentDeviceSubscribed
+                ? "Sync / Refresh This Device Token"
+                : "Enable Push Notifications"}
             </span>
           </button>
 
@@ -328,7 +357,10 @@ export function AdminNotifications({ getAuthHeaders }: AdminNotificationsProps) 
               const isCurrent = Boolean(activeToken && item.token === activeToken);
               const shortToken = `${item.token.slice(0, 14)}...${item.token.slice(-10)}`;
               return (
-                <div key={item.id} className="admin-device-row">
+                <div
+                  key={item.id}
+                  className={`admin-device-row${isCurrent ? " current" : ""}`}
+                >
                   <div className="admin-device-meta">
                     <div className="admin-device-title">
                       <strong>{item.device_label || "Web Browser"}</strong>
@@ -348,7 +380,7 @@ export function AdminNotifications({ getAuthHeaders }: AdminNotificationsProps) 
 
                   <button
                     type="button"
-                    onClick={() => handleRemoveDevice(item.id)}
+                    onClick={() => handleRemoveDevice(item)}
                     className="admin-btn admin-btn-danger admin-btn-sm"
                   >
                     <Trash2 size={13} aria-hidden="true" />

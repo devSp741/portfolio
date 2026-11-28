@@ -3,11 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, Database, Terminal } from "../icons";
 import { useToast } from "../toast";
-
-interface AdminDatabaseProps {
-  isSupabaseConnected: boolean;
-  messageCount: number;
-}
+import { useAdminData } from "./admin-context";
 
 const SQL_MIGRATION = `create table if not exists contact_messages (
   id uuid default gen_random_uuid() primary key,
@@ -53,7 +49,8 @@ const ENV_KEYS = [
 /**
  * Displays live database health, required env checklist, and copyable SQL schema.
  */
-export function AdminDatabase({ isSupabaseConnected, messageCount }: AdminDatabaseProps) {
+export function AdminDatabase() {
+  const { isSupabaseConnected, messages } = useAdminData();
   const [copiedSql, setCopiedSql] = useState(false);
   const toast = useToast();
 
@@ -79,7 +76,7 @@ export function AdminDatabase({ isSupabaseConnected, messageCount }: AdminDataba
             </h3>
             <p>
               {isSupabaseConnected
-                ? `Cloud persistence active — ${messageCount} stored rows synced via REST API (8.5s timeout guard enabled).`
+                ? `Cloud persistence active — ${messages.length} stored rows synced via REST API (8.5s timeout guard enabled).`
                 : "Supabase environment variables not detected. Add keys to .env.local and Vercel to persist messages."}
             </p>
           </div>
@@ -127,4 +124,3 @@ export function AdminDatabase({ isSupabaseConnected, messageCount }: AdminDataba
     </div>
   );
 }
-

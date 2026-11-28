@@ -146,7 +146,12 @@ export async function sendFcmNotificationToAdmins(payload: {
   }
 
   const endpoint = `https://fcm.googleapis.com/v1/projects/${cfg.projectId}/messages:send`;
-  const targetLink = payload.link || "/admin";
+  const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || "https://satyam75.vercel.app").replace(
+    /\/$/,
+    ""
+  );
+  const rawLink = payload.link || "/admin";
+  const targetLink = rawLink.startsWith("http") ? rawLink : `${siteBase}${rawLink}`;
 
   let sent = 0;
   let failed = 0;
@@ -169,19 +174,21 @@ export async function sendFcmNotificationToAdmins(payload: {
                 body: payload.body,
               },
               data: {
-                url: targetLink,
+                title: payload.title,
+                body: payload.body,
+                url: rawLink,
                 ...payload.data,
               },
               webpush: {
                 headers: {
                   Urgency: "high",
+                  TTL: "86400",
                 },
                 notification: {
                   title: payload.title,
                   body: payload.body,
-                  icon: "/android-chrome-192x192.png",
-                  badge: "/favicon-32x32.png",
-                  requireInteraction: true,
+                  icon: `${siteBase}/android-chrome-192x192.png`,
+                  badge: `${siteBase}/favicon-32x32.png`,
                 },
                 fcm_options: {
                   link: targetLink,

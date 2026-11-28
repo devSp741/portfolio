@@ -1,5 +1,10 @@
-import { AdminShell } from "../../components/admin/admin-shell";
+import type { Metadata } from "next";
+import { AdminInbox } from "../../components/admin/admin-inbox";
 
-export default function AdminPage() {
-  return <AdminShell />;
+export const metadata: Metadata = {
+  title: "Inbox",
+};
+
+export default function AdminInboxPage() {
+  return <AdminInbox />;
 }

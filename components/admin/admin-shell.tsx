@@ -1,26 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useAdminAuth } from "../../context/admin-auth-context";
 import { isFirebaseClientConfigured, listenForegroundFcmMessages } from "../../lib/firebase-client";
 import { ContactMessage } from "../../lib/messages";
 import { useToast } from "../toast";
-import { AdminAnalytics } from "./admin-analytics";
-import { AdminDatabase } from "./admin-database";
-import { AdminInbox } from "./admin-inbox";
+import { AdminDataProvider } from "./admin-context";
 import { AdminLogin } from "./admin-login";
-import { AdminNotifications } from "./admin-notifications";
-import { AdminSettings } from "./admin-settings";
 import { AdminSidebar } from "./admin-sidebar";
 import { AdminTopbar } from "./admin-topbar";
-import { AdminSectionId } from "./types";
 
 const emptySubscribe = () => () => {};
 
 /**
- * Root client shell orchestrating admin authentication, sidebar navigation, and active panel view.
+ * Persistent layout shell for all /admin/* routes.
+ * Handles authentication, shared inbox data state, foreground push listening, and responsive navigation.
  */
-export function AdminShell() {
+export function AdminShell({ children }: { children: React.ReactNode }) {
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -30,7 +26,6 @@ export function AdminShell() {
   const { isAuthenticated, login, logout, getAuthHeaders } = useAdminAuth();
   const toast = useToast();
 
-  const [activeSection, setActiveSection] = useState<AdminSectionId>("inbox");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [messages, setMessages] = useState<ContactMessage[]>([]);
@@ -99,7 +94,7 @@ export function AdminShell() {
     };
   }, [isHydrated, isAuthenticated, getAuthHeaders, logout]);
 
-  // Listen for live foreground FCM notifications while admin console is open
+  // Listen for live foreground FCM notifications while any /admin/* page is open
   useEffect(() => {
     if (!isHydrated || !isAuthenticated || !isFirebaseClientConfigured()) return;
 
@@ -133,57 +128,89 @@ export function AdminShell() {
     return result;
   };
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     logout();
     setMessages([]);
     setIsSidebarOpen(false);
     toast.info("Logged Out", "You have been logged out securely.");
-  };
+  }, [logout, toast]);
 
-  const handleMarkRead = async (id: string) => {
-    try {
-      const res = await fetch("/api/admin/messages", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...getAuthHeaders(),
-        },
-        body: JSON.stringify({ id }),
-      });
-      if (res.ok) {
-        setMessages((prev) =>
-          prev.map((m) => (m.id === id ? { ...m, is_read: true } : m))
-        );
-        toast.success("Marked as Read", "Message status updated.");
-      } else {
-        throw new Error("Server rejected update.");
+  const markRead = useCallback(
+    async (id: string) => {
+      try {
+        const res = await fetch("/api/admin/messages", {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify({ id }),
+        });
+        if (res.ok) {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === id ? { ...m, is_read: true } : m))
+          );
+          toast.success("Marked as Read", "Message status updated.");
+        } else {
+          throw new Error("Server rejected update.");
+        }
+      } catch {
+        toast.error("Update Failed", "Could not update message status.");
       }
-    } catch {
-      toast.error("Update Failed", "Could not update message status.");
-    }
-  };
+    },
+    [getAuthHeaders, toast]
+  );
 
-  const handleDelete = async (id: string) => {
-    try {
-      const res = await fetch(`/api/admin/messages?id=${encodeURIComponent(id)}`, {
-        method: "DELETE",
-        headers: getAuthHeaders(),
-      });
-      if (res.ok) {
-        setMessages((prev) => prev.filter((m) => m.id !== id));
-        toast.info("Message Deleted", "The inquiry has been removed.");
-      } else {
-        throw new Error("Server rejected deletion.");
+  const deleteMessage = useCallback(
+    async (id: string) => {
+      try {
+        const res = await fetch(`/api/admin/messages?id=${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          headers: getAuthHeaders(),
+        });
+        if (res.ok) {
+          setMessages((prev) => prev.filter((m) => m.id !== id));
+          toast.info("Message Deleted", "The inquiry has been removed.");
+        } else {
+          throw new Error("Server rejected deletion.");
+        }
+      } catch {
+        toast.error("Delete Failed", "Could not delete message.");
       }
-    } catch {
-      toast.error("Delete Failed", "Could not delete message.");
-    }
-  };
+    },
+    [getAuthHeaders, toast]
+  );
 
-  const handleCopyEmail = (email: string) => {
-    navigator.clipboard.writeText(email);
-    toast.success("Email Copied", email);
-  };
+  const copyEmail = useCallback(
+    (email: string) => {
+      navigator.clipboard.writeText(email);
+      toast.success("Email Copied", email);
+    },
+    [toast]
+  );
+
+  const contextValue = useMemo(
+    () => ({
+      messages,
+      isSupabaseConnected,
+      isLoading,
+      getAuthHeaders,
+      refreshMessages: fetchMessages,
+      markRead,
+      deleteMessage,
+      copyEmail,
+    }),
+    [
+      messages,
+      isSupabaseConnected,
+      isLoading,
+      getAuthHeaders,
+      fetchMessages,
+      markRead,
+      deleteMessage,
+      copyEmail,
+    ]
+  );
 
   if (!isHydrated) {
     return <div className="admin-loading-screen" aria-hidden="true" />;
@@ -196,54 +223,27 @@ export function AdminShell() {
   const unreadCount = messages.filter((m) => !m.is_read).length;
 
   return (
-    <div className="admin-layout">
-      <AdminSidebar
-        activeSection={activeSection}
-        unreadCount={unreadCount}
-        isSupabaseConnected={isSupabaseConnected}
-        isOpen={isSidebarOpen}
-        onSelectSection={setActiveSection}
-        onClose={() => setIsSidebarOpen(false)}
-        onLogout={handleLogout}
-      />
-
-      <div className="admin-main">
-        <AdminTopbar
-          activeSection={activeSection}
-          isLoading={isLoading}
+    <AdminDataProvider value={contextValue}>
+      <div className="admin-layout">
+        <AdminSidebar
+          unreadCount={unreadCount}
           isSupabaseConnected={isSupabaseConnected}
-          onOpenSidebar={() => setIsSidebarOpen(true)}
-          onRefresh={() => fetchMessages(true)}
+          isOpen={isSidebarOpen}
+          onClose={() => setIsSidebarOpen(false)}
+          onLogout={handleLogout}
         />
 
-        <main className="admin-content">
-          {activeSection === "inbox" && (
-            <AdminInbox
-              messages={messages}
-              isSupabaseConnected={isSupabaseConnected}
-              onMarkRead={handleMarkRead}
-              onDelete={handleDelete}
-              onCopyEmail={handleCopyEmail}
-              onOpenDatabase={() => setActiveSection("database")}
-            />
-          )}
+        <div className="admin-main">
+          <AdminTopbar
+            isLoading={isLoading}
+            isSupabaseConnected={isSupabaseConnected}
+            onOpenSidebar={() => setIsSidebarOpen(true)}
+            onRefresh={() => fetchMessages(true)}
+          />
 
-          {activeSection === "analytics" && <AdminAnalytics messages={messages} />}
-
-          {activeSection === "notifications" && (
-            <AdminNotifications getAuthHeaders={getAuthHeaders} />
-          )}
-
-          {activeSection === "database" && (
-            <AdminDatabase
-              isSupabaseConnected={isSupabaseConnected}
-              messageCount={messages.length}
-            />
-          )}
-
-          {activeSection === "settings" && <AdminSettings />}
-        </main>
+          <main className="admin-content">{children}</main>
+        </div>
       </div>
-    </div>
+    </AdminDataProvider>
   );
 }

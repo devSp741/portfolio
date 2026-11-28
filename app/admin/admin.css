@@ -1363,6 +1363,11 @@
   background: #0a1018;
 }
 
+.admin-device-row.current {
+  border-color: rgba(255, 103, 93, 0.35);
+  background: #0f1622;
+}
+
 .admin-device-meta {
   min-width: 0;
   flex: 1 1 200px;

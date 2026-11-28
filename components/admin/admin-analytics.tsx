@@ -1,11 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { ContactMessage } from "../../lib/messages";
-
-interface AdminAnalyticsProps {
-  messages: ContactMessage[];
-}
+import { useAdminData } from "./admin-context";
 
 interface BreakdownRow {
   label: string;
@@ -33,7 +29,8 @@ function buildBreakdown(items: string[], total: number): BreakdownRow[] {
 /**
  * Displays real-time breakdown of inquiry topics, budgets, and review completion.
  */
-export function AdminAnalytics({ messages }: AdminAnalyticsProps) {
+export function AdminAnalytics() {
+  const { messages } = useAdminData();
   const total = messages.length;
   const unread = useMemo(() => messages.filter((m) => !m.is_read).length, [messages]);
   const readRate = total > 0 ? Math.round(((total - unread) / total) * 100) : 0;
@@ -134,4 +131,3 @@ export function AdminAnalytics({ messages }: AdminAnalyticsProps) {
     </div>
   );
 }
-

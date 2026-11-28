@@ -1,7 +1,9 @@
 "use client";
 
 import { getApps, initializeApp, FirebaseApp } from "firebase/app";
-import { getMessaging, getToken, isSupported, onMessage, Messaging } from "firebase/messaging";
+import { getMessaging, getToken, isSupported, Messaging } from "firebase/messaging";
+
+const STORED_FCM_TOKEN_KEY = "satyam_admin_fcm_token";
 
 function getFirebaseClientConfig() {
   // Static property access required so Next.js / Turbopack inlines NEXT_PUBLIC_* vars in browser bundles
@@ -35,6 +37,33 @@ export function isFirebaseClientConfigured(): boolean {
       firebaseConfig.appId &&
       vapidKey
   );
+}
+
+export function getStoredFcmToken(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return localStorage.getItem(STORED_FCM_TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setStoredFcmToken(token: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(STORED_FCM_TOKEN_KEY, token);
+  } catch {
+    // Ignore storage quota / privacy mode restrictions
+  }
+}
+
+export function clearStoredFcmToken(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(STORED_FCM_TOKEN_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 function getOrInitApp(): FirebaseApp | null {
@@ -80,6 +109,52 @@ export function detectDeviceLabel(): string {
   return `${browser} on ${os}`;
 }
 
+async function registerAndUpdatePushWorker(): Promise<ServiceWorkerRegistration> {
+  const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js", {
+    scope: "/",
+  });
+  // Ensure existing devices pick up updated service worker logic immediately
+  await registration.update().catch(() => {});
+  await navigator.serviceWorker.ready;
+  return registration;
+}
+
+/**
+ * Silently reads the current browser's FCM token without triggering any permission prompt.
+ * Returns null if permission is not already granted or messaging isn't supported.
+ */
+export async function getExistingBrowserFcmToken(): Promise<string | null> {
+  if (
+    typeof window === "undefined" ||
+    !("Notification" in window) ||
+    Notification.permission !== "granted" ||
+    !("serviceWorker" in navigator) ||
+    !isFirebaseClientConfigured()
+  ) {
+    return null;
+  }
+
+  try {
+    const messaging = await getMessagingInstance();
+    if (!messaging) return null;
+
+    const registration = await registerAndUpdatePushWorker();
+
+    const { vapidKey } = getFirebaseClientConfig();
+    const token = await getToken(messaging, {
+      vapidKey,
+      serviceWorkerRegistration: registration,
+    });
+    if (token) {
+      setStoredFcmToken(token);
+      return token;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Requests browser push permission, registers /firebase-messaging-sw.js,
  * and returns the browser's FCM registration token.
@@ -111,10 +186,7 @@ export async function requestBrowserFcmToken(): Promise<string> {
     throw new Error("Firebase Messaging is not supported on this browser/context (requires HTTPS or localhost).");
   }
 
-  const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js", {
-    scope: "/",
-  });
-  await navigator.serviceWorker.ready;
+  const registration = await registerAndUpdatePushWorker();
 
   const { vapidKey } = getFirebaseClientConfig();
   const token = await getToken(messaging, {
@@ -126,22 +198,35 @@ export async function requestBrowserFcmToken(): Promise<string> {
     throw new Error("Failed to obtain FCM registration token from Firebase.");
   }
 
+  setStoredFcmToken(token);
   return token;
 }
 
 /**
- * Subscribes to foreground FCM messages while the admin panel tab is open.
+ * Subscribes to push notifications relayed by our Service Worker while /admin is open.
  */
 export async function listenForegroundFcmMessages(
   onReceive: (payload: { title: string; body: string }) => void
 ): Promise<() => void> {
-  const messaging = await getMessagingInstance();
-  if (!messaging) return () => {};
+  if (typeof window === "undefined") return () => {};
 
-  return onMessage(messaging, (payload) => {
-    const title = payload.notification?.title || "New Portfolio Message";
-    const body = payload.notification?.body || "Check Inbox for new submission.";
-    onReceive({ title, body });
-  });
+  const swHandler = (event: MessageEvent) => {
+    const msg = event.data;
+    if (msg && msg.type === "PORTFOLIO_FCM_PUSH") {
+      onReceive({
+        title: msg.title || "New Portfolio Message",
+        body: msg.body || "Check Inbox for new submission.",
+      });
+    }
+  };
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", swHandler);
+  }
+
+  return () => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.removeEventListener("message", swHandler);
+    }
+  };
 }
-

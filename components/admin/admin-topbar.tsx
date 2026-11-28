@@ -1,10 +1,10 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { Menu, RefreshCw } from "../icons";
-import { ADMIN_NAV_ITEMS, AdminSectionId } from "./types";
+import { resolveAdminSection } from "./types";
 
 interface AdminTopbarProps {
-  activeSection: AdminSectionId;
   isLoading: boolean;
   isSupabaseConnected: boolean;
   onOpenSidebar: () => void;
@@ -12,16 +12,16 @@ interface AdminTopbarProps {
 }
 
 /**
- * Sticky top bar inside the main admin workspace with mobile drawer toggle and quick refresh.
+ * Sticky top bar inside the main admin workspace synced to the active route.
  */
 export function AdminTopbar({
-  activeSection,
   isLoading,
   isSupabaseConnected,
   onOpenSidebar,
   onRefresh,
 }: AdminTopbarProps) {
-  const currentMeta = ADMIN_NAV_ITEMS.find((item) => item.id === activeSection) || ADMIN_NAV_ITEMS[0];
+  const pathname = usePathname();
+  const currentMeta = resolveAdminSection(pathname);
 
   return (
     <header className="admin-topbar">
@@ -65,4 +65,3 @@ export function AdminTopbar({
     </header>
   );
 }
-

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import siteData from "../../data/site.json";
 import {
   BarChart3,
@@ -13,14 +14,12 @@ import {
   Settings,
   X,
 } from "../icons";
-import { ADMIN_NAV_ITEMS, AdminSectionId } from "./types";
+import { ADMIN_NAV_ITEMS, AdminSectionId, resolveAdminSection } from "./types";
 
 interface AdminSidebarProps {
-  activeSection: AdminSectionId;
   unreadCount: number;
   isSupabaseConnected: boolean;
   isOpen: boolean;
-  onSelectSection: (section: AdminSectionId) => void;
   onClose: () => void;
   onLogout: () => void;
 }
@@ -34,17 +33,17 @@ const SECTION_ICONS: Record<AdminSectionId, React.ReactNode> = {
 };
 
 /**
- * Left navigation sidebar: sticky rail on desktop, off-canvas drawer on tablet/mobile.
+ * Left navigation sidebar using dedicated Next.js App Router URLs per tab.
  */
 export function AdminSidebar({
-  activeSection,
   unreadCount,
   isSupabaseConnected,
   isOpen,
-  onSelectSection,
   onClose,
   onLogout,
 }: AdminSidebarProps) {
+  const pathname = usePathname();
+  const activeItem = resolveAdminSection(pathname);
   const { brand } = siteData;
 
   useEffect(() => {
@@ -55,11 +54,6 @@ export function AdminSidebar({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
-
-  const handleNavClick = (sectionId: AdminSectionId) => {
-    onSelectSection(sectionId);
-    onClose();
-  };
 
   return (
     <>
@@ -93,17 +87,17 @@ export function AdminSidebar({
           </button>
         </div>
 
-        {/* Navigation Links */}
+        {/* Route-Based Navigation Links */}
         <div className="admin-sidebar-scroll">
           <p className="admin-nav-label">Workspace</p>
           <nav className="admin-nav">
             {ADMIN_NAV_ITEMS.map((item) => {
-              const isActive = activeSection === item.id;
+              const isActive = activeItem.id === item.id;
               return (
-                <button
+                <Link
                   key={item.id}
-                  type="button"
-                  onClick={() => handleNavClick(item.id)}
+                  href={item.href}
+                  onClick={onClose}
                   className={`admin-nav-item${isActive ? " active" : ""}`}
                   aria-current={isActive ? "page" : undefined}
                 >
@@ -118,7 +112,7 @@ export function AdminSidebar({
                       title={isSupabaseConnected ? "Supabase Connected" : "In-Memory Fallback"}
                     />
                   )}
-                </button>
+                </Link>
               );
             })}
           </nav>
@@ -156,4 +150,3 @@ export function AdminSidebar({
     </>
   );
 }
-

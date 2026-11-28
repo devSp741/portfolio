@@ -1,33 +1,26 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ContactMessage } from "../../lib/messages";
+import Link from "next/link";
 import { Inbox } from "../icons";
+import { useAdminData } from "./admin-context";
 import { AdminMessageCard } from "./admin-message-card";
 import { AdminMessageFilters } from "./admin-message-filters";
 import { AdminStats } from "./admin-stats";
 import { MessageFilterStatus } from "./types";
 
-interface AdminInboxProps {
-  messages: ContactMessage[];
-  isSupabaseConnected: boolean;
-  onMarkRead: (id: string) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
-  onCopyEmail: (email: string) => void;
-  onOpenDatabase: () => void;
-}
-
 /**
  * Primary inbox workspace composing KPI cards, search/status filters, and message cards.
  */
-export function AdminInbox({
-  messages,
-  isSupabaseConnected,
-  onMarkRead,
-  onDelete,
-  onCopyEmail,
-  onOpenDatabase,
-}: AdminInboxProps) {
+export function AdminInbox() {
+  const {
+    messages,
+    isSupabaseConnected,
+    markRead,
+    deleteMessage,
+    copyEmail,
+  } = useAdminData();
+
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<MessageFilterStatus>("all");
 
@@ -70,9 +63,9 @@ export function AdminInbox({
               Messages temporary server RAM me save ho rahe hain. Permanent cloud storage ke liye Supabase keys configure karein.
             </p>
           </div>
-          <button type="button" onClick={onOpenDatabase} className="admin-btn admin-btn-warning">
+          <Link href="/admin/database" className="admin-btn admin-btn-warning">
             <span>View Setup Guide</span>
-          </button>
+          </Link>
         </div>
       )}
 
@@ -128,9 +121,9 @@ export function AdminInbox({
             <AdminMessageCard
               key={item.id}
               message={item}
-              onMarkRead={onMarkRead}
-              onDelete={onDelete}
-              onCopyEmail={onCopyEmail}
+              onMarkRead={markRead}
+              onDelete={deleteMessage}
+              onCopyEmail={copyEmail}
             />
           ))}
         </div>
@@ -138,4 +131,3 @@ export function AdminInbox({
     </div>
   );
 }
-

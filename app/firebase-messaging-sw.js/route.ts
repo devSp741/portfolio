@@ -3,70 +3,104 @@ import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 /**
- * Dynamically serves /firebase-messaging-sw.js so client Firebase Web Config
- * stays driven by environment variables without hardcoding keys in public/.
+ * Self-contained Web Push Service Worker served at /firebase-messaging-sw.js.
+ * Uses native Push API directly (zero external CDN dependency) so OS/browser notifications
+ * reliably fire in background, minimized, active-tab, and closed-tab states.
  */
 export async function GET() {
-  const config = {
-    apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "",
-    authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "",
-    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || "",
-    storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "",
-    messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "",
-    appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "",
-  };
+  const script = `/* Portfolio Admin Web Push Service Worker (v2) */
+self.addEventListener("install", () => {
+  self.skipWaiting();
+});
 
-  const hasConfig = Boolean(
-    config.apiKey && config.projectId && config.messagingSenderId && config.appId
-  );
+self.addEventListener("activate", (event) => {
+  event.waitUntil(self.clients.claim());
+});
 
-  const script = hasConfig
-    ? `/* Firebase Cloud Messaging Background Service Worker */
-importScripts("https://www.gstatic.com/firebasejs/11.10.0/firebase-app-compat.js");
-importScripts("https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging-compat.js");
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
 
-firebase.initializeApp(${JSON.stringify(config)});
+  let payload = {};
+  try {
+    payload = event.data.json();
+  } catch {
+    payload = {
+      notification: {
+        title: "New Portfolio Inquiry",
+        body: event.data.text(),
+      },
+    };
+  }
 
-const messaging = firebase.messaging();
+  const notif = payload.notification || {};
+  const data = payload.data || {};
 
-messaging.onBackgroundMessage((payload) => {
-  const title = payload.notification?.title || "New Portfolio Message";
-  const options = {
-    body: payload.notification?.body || "You received a new inquiry on your portfolio.",
-    icon: "/android-chrome-192x192.png",
-    badge: "/favicon-32x32.png",
-    tag: payload.data?.messageId || "portfolio-contact-alert",
+  const title = notif.title || data.title || "New Portfolio Inquiry";
+  const body =
+    notif.body || data.body || "Someone submitted a message on your portfolio.";
+  const targetUrl = data.url || payload.fcmOptions?.link || "/admin";
+
+  const notificationOptions = {
+    body,
+    icon: notif.icon || "/android-chrome-192x192.png",
+    badge: notif.badge || "/favicon-32x32.png",
+    tag: data.messageId || "portfolio-push-" + Date.now(),
     renotify: true,
+    vibrate: [200, 100, 200],
     data: {
-      url: payload.data?.url || payload.fcmOptions?.link || "/admin",
+      url: targetUrl,
+      ...data,
     },
   };
 
-  self.registration.showNotification(title, options);
+  const notifyOpenTabs = self.clients
+    .matchAll({ type: "window", includeUncontrolled: true })
+    .then((windowClients) => {
+      for (const client of windowClients) {
+        client.postMessage({
+          type: "PORTFOLIO_FCM_PUSH",
+          title,
+          body,
+          url: targetUrl,
+          data,
+        });
+      }
+    });
+
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(title, notificationOptions),
+      notifyOpenTabs,
+    ])
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.url || "/admin";
+  const rawTarget = event.notification.data?.url || "/admin";
+  const resolvedUrl = new URL(rawTarget, self.location.origin).href;
 
   event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
-      for (const client of windowClients) {
-        if (client.url.includes("/admin") && "focus" in client) {
-          return client.focus();
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((windowClients) => {
+        for (const client of windowClients) {
+          if (client.url.includes("/admin") && "focus" in client) {
+            return client.focus();
+          }
         }
-      }
-      if (clients.openWindow) {
-        return clients.openWindow(targetUrl);
-      }
-      return undefined;
-    })
+        for (const client of windowClients) {
+          if (client.url.startsWith(self.location.origin) && "navigate" in client) {
+            return client.navigate(resolvedUrl).then((c) => c?.focus());
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(resolvedUrl);
+        }
+        return undefined;
+      })
   );
 });
-`
-    : `/* Firebase Web Client env vars not configured yet */
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", () => self.clients.claim());
 `;
 
   return new NextResponse(script, {
@@ -77,4 +111,3 @@ self.addEventListener("activate", () => self.clients.claim());
     },
   });
 }
-
