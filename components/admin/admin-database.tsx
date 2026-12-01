@@ -44,6 +44,8 @@ const ENV_KEYS = [
   { key: "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID", desc: "Firebase Cloud Messaging sender ID" },
   { key: "NEXT_PUBLIC_FIREBASE_APP_ID", desc: "Firebase Web App ID" },
   { key: "NEXT_PUBLIC_FIREBASE_VAPID_KEY", desc: "Web Push certificate VAPID key pair" },
+  { key: "NEXT_PUBLIC_POSTHOG_KEY", desc: "PostHog Project API key (phc_...)" },
+  { key: "NEXT_PUBLIC_POSTHOG_HOST", desc: "PostHog Ingestion Host (https://us.i.posthog.com)" },
 ];
 
 /**

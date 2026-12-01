@@ -1,6 +1,7 @@
 import Image from "next/image";
 import heroData from "../data/hero.json";
 import portrait from "../sp.png";
+import { ANALYTICS_EVENTS, TrackedLink, TrackedSection } from "./analytics";
 import {
   ArrowRight,
   Download,
@@ -58,7 +59,7 @@ export function Hero() {
   const loopTechs = [...heroTechs, ...heroTechs];
 
   return (
-    <section className="hero" id="home">
+    <TrackedSection className="hero" id="home" sectionName="Hero" threshold={0.2}>
       <div className="container hero-inner">
         <div className="hero-copy">
           <div className="eyebrow-pill">
@@ -75,15 +76,31 @@ export function Hero() {
           <p className="hero-description">{description}</p>
 
           <div className="hero-actions">
-            <a className="btn btn-primary" href={primaryCta.href}>
+            <TrackedLink
+              className="btn btn-primary"
+              href={primaryCta.href}
+              eventName={ANALYTICS_EVENTS.CTA_CLICKED}
+              eventProperties={{
+                location: "hero_primary",
+                label: primaryCta.label,
+              }}
+            >
               <span>{primaryCta.label}</span>
               <ArrowRight size={14} aria-hidden="true" />
-            </a>
+            </TrackedLink>
 
-            <a className="btn btn-outline" href={secondaryCta.href}>
+            <TrackedLink
+              className="btn btn-outline"
+              href={secondaryCta.href}
+              eventName={ANALYTICS_EVENTS.CTA_CLICKED}
+              eventProperties={{
+                location: "hero_secondary",
+                label: secondaryCta.label,
+              }}
+            >
               <Download size={14} aria-hidden="true" />
               <span>{secondaryCta.label}</span>
-            </a>
+            </TrackedLink>
           </div>
         </div>
 
@@ -111,6 +128,6 @@ export function Hero() {
           </div>
         </div>
       </div>
-    </section>
+    </TrackedSection>
   );
 }

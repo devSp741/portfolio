@@ -1,5 +1,6 @@
 import aboutData from "../data/about.json";
 import siteData from "../data/site.json";
+import { ANALYTICS_EVENTS, TrackedLink, TrackedSection } from "./analytics";
 import { ArrowRight, Code, Mail, MapPin, Rocket, Users, Zap } from "./icons";
 
 export function About() {
@@ -22,7 +23,7 @@ export function About() {
   };
 
   return (
-    <section className="about-section" id="about">
+    <TrackedSection className="about-section" id="about" sectionName="About Me">
       <div className="container about-grid">
         <div className="about-copy">
           <p className="section-kicker">{kicker}</p>
@@ -38,20 +39,36 @@ export function About() {
               <MapPin size={15} aria-hidden="true" />
               <span>{brand.location}</span>
             </span>
-            <a className="meta-item" href={`mailto:${brand.email}`}>
+            <TrackedLink
+              className="meta-item"
+              href={`mailto:${brand.email}`}
+              eventName={ANALYTICS_EVENTS.EMAIL_CLICKED}
+              eventProperties={{
+                location: "about",
+                email: brand.email,
+              }}
+            >
               <Mail size={15} aria-hidden="true" />
               <span>{brand.email}</span>
-            </a>
+            </TrackedLink>
             <span className="meta-item">
               <span className="available-dot" aria-hidden="true" />
               <span>{brand.availability}</span>
             </span>
           </div>
 
-          <a className="btn btn-outline about-button" href={ctaButton.href}>
+          <TrackedLink
+            className="btn btn-outline about-button"
+            href={ctaButton.href}
+            eventName={ANALYTICS_EVENTS.CTA_CLICKED}
+            eventProperties={{
+              location: "about",
+              label: ctaButton.label,
+            }}
+          >
             <span>{ctaButton.label}</span>
             <ArrowRight size={14} aria-hidden="true" />
-          </a>
+          </TrackedLink>
         </div>
 
         <div className="traits-panel" aria-label="Professional Traits">
@@ -66,6 +83,6 @@ export function About() {
           ))}
         </div>
       </div>
-    </section>
+    </TrackedSection>
   );
 }

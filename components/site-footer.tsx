@@ -1,4 +1,5 @@
 import siteData from "../data/site.json";
+import { ANALYTICS_EVENTS, TrackedLink } from "./analytics";
 import { ArrowUp, GitHubIcon, InstagramIcon, LinkedInIcon, Mail, TwitterIcon } from "./icons";
 
 export function SiteFooter() {
@@ -25,39 +26,75 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div className="container footer-inner">
         <div className="footer-left">
-          <a className="brand footer-brand" href="#home" aria-label="Back to top">
+          <TrackedLink
+            className="brand footer-brand"
+            href="#home"
+            aria-label="Back to top"
+            eventName={ANALYTICS_EVENTS.NAV_CLICKED}
+            eventProperties={{
+              location: "footer_brand",
+              label: "Home",
+            }}
+          >
             <span>{brand.monogramFirst}</span>
             <span>{brand.monogramSecond}</span>
-          </a>
+          </TrackedLink>
           <span>{brand.copyright}</span>
         </div>
 
         {socials && socials.length > 0 && (
           <div className="footer-socials" aria-label="Social profiles">
             {socials.map((s) => (
-              <a
+              <TrackedLink
                 key={s.id || s.name}
                 href={s.url}
                 target={s.url.startsWith("http") ? "_blank" : undefined}
                 rel={s.url.startsWith("http") ? "noopener noreferrer" : undefined}
                 aria-label={s.name}
                 className="footer-social-link"
+                eventName={
+                  s.icon === "mail"
+                    ? ANALYTICS_EVENTS.EMAIL_CLICKED
+                    : ANALYTICS_EVENTS.SOCIAL_CLICKED
+                }
+                eventProperties={{
+                  location: "footer",
+                  platform: s.id || s.name,
+                  label: s.name,
+                }}
               >
                 {renderSocialIcon(s.icon)}
-              </a>
+              </TrackedLink>
             ))}
           </div>
         )}
 
         <nav className="footer-nav" aria-label="Footer navigation">
           {navigation.map((item) => (
-            <a key={item.label} href={item.href}>
+            <TrackedLink
+              key={item.label}
+              href={item.href}
+              eventName={ANALYTICS_EVENTS.NAV_CLICKED}
+              eventProperties={{
+                location: "footer_nav",
+                label: item.label,
+              }}
+            >
               {item.label}
-            </a>
+            </TrackedLink>
           ))}
-          <a className="back-top" href="#home" aria-label="Back to top">
+          <TrackedLink
+            className="back-top"
+            href="#home"
+            aria-label="Back to top"
+            eventName={ANALYTICS_EVENTS.NAV_CLICKED}
+            eventProperties={{
+              location: "footer_back_to_top",
+              label: "Back to top",
+            }}
+          >
             <ArrowUp size={15} aria-hidden="true" />
-          </a>
+          </TrackedLink>
         </nav>
       </div>
     </footer>

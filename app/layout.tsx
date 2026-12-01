@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import siteData from "../data/site.json";
+import { PortfolioAnalyticsProvider } from "../components/analytics";
 import { ToastProvider } from "../components/toast";
 import { AdminAuthProvider } from "../context/admin-auth-context";
 import "./globals.css";
@@ -148,9 +149,11 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen flex flex-col">
-        <ToastProvider>
-          <AdminAuthProvider>{children}</AdminAuthProvider>
-        </ToastProvider>
+        <PortfolioAnalyticsProvider>
+          <ToastProvider>
+            <AdminAuthProvider>{children}</AdminAuthProvider>
+          </ToastProvider>
+        </PortfolioAnalyticsProvider>
       </body>
     </html>
   );

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import siteData from "../data/site.json";
+import { ANALYTICS_EVENTS, trackEvent } from "./analytics";
 import { ArrowRight, Menu, X } from "./icons";
 
 export function SiteHeader() {
@@ -76,10 +77,28 @@ export function SiteHeader() {
     };
   }, [navigation]);
 
-  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+  const handleNavClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    href: string,
+    meta?: { location: string; label: string }
+  ) => {
     e.preventDefault();
+    const wasMobileMenuOpen = isOpen;
     setActiveSection(href);
     setIsOpen(false);
+
+    if (meta) {
+      const eventName =
+        meta.location === "header"
+          ? ANALYTICS_EVENTS.CTA_CLICKED
+          : ANALYTICS_EVENTS.NAV_CLICKED;
+      trackEvent(eventName, {
+        location: meta.location,
+        label: meta.label,
+        href,
+        mobile_menu: wasMobileMenuOpen,
+      });
+    }
 
     // Lock scroll-spy updates during the programmatic smooth scroll
     isClickingRef.current = true;
@@ -113,7 +132,9 @@ export function SiteHeader() {
           className="brand"
           href="#home"
           aria-label={`${brand.fullName} home`}
-          onClick={(e) => handleNavClick(e, "#home")}
+          onClick={(e) =>
+            handleNavClick(e, "#home", { location: "header_brand", label: "Home" })
+          }
         >
           <span>{brand.monogramFirst}</span>
           <span>{brand.monogramSecond}</span>
@@ -131,7 +152,12 @@ export function SiteHeader() {
                 key={item.label}
                 href={item.href}
                 className={isActive ? "active" : ""}
-                onClick={(e) => handleNavClick(e, item.href)}
+                onClick={(e) =>
+                  handleNavClick(e, item.href, {
+                    location: "header_nav",
+                    label: item.label,
+                  })
+                }
               >
                 {item.label}
               </a>
@@ -142,7 +168,12 @@ export function SiteHeader() {
         <a
           className="talk-link"
           href={talkButton.href}
-          onClick={(e) => handleNavClick(e, talkButton.href)}
+          onClick={(e) =>
+            handleNavClick(e, talkButton.href, {
+              location: "header",
+              label: talkButton.label,
+            })
+          }
         >
           <span>{talkButton.label}</span>
           <ArrowRight size={13} aria-hidden="true" />

@@ -1,4 +1,5 @@
 import skillsData from "../data/skills.json";
+import { TrackedSection } from "./analytics";
 import {
   Code,
   Server,
@@ -108,7 +109,12 @@ export function Skills() {
   const { kicker, title, description, note, coreStack, stackGroups, footnote } = skillsData;
 
   return (
-    <section className="skills-section" id="skills">
+    <TrackedSection
+      className="skills-section"
+      id="skills"
+      sectionName="Skills & Tech Stack"
+      threshold={0.25}
+    >
       <div className="container">
         <div className="skills-heading">
           <div className="skills-heading-copy">
@@ -180,6 +186,6 @@ export function Skills() {
           <span>{footnote}</span>
         </div>
       </div>
-    </section>
+    </TrackedSection>
   );
 }

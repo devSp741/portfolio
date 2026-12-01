@@ -1,4 +1,5 @@
 import capabilitiesData from "../data/capabilities.json";
+import { TrackedSection } from "./analytics";
 import { Cpu, Database, Layout } from "./icons";
 
 function CapabilityIcon({ name }: { name: string }) {
@@ -22,7 +23,11 @@ export function Capabilities() {
   const { kicker, title, description, items } = capabilitiesData;
 
   return (
-    <section className="capabilities-section" id="capabilities">
+    <TrackedSection
+      className="capabilities-section"
+      id="capabilities"
+      sectionName="Capabilities"
+    >
       <div className="container">
         <div className="capabilities-heading">
           <div>
@@ -48,6 +53,6 @@ export function Capabilities() {
           ))}
         </div>
       </div>
-    </section>
+    </TrackedSection>
   );
 }

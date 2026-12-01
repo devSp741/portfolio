@@ -3,6 +3,14 @@
 import { useRef, useState } from "react";
 import contactData from "../data/contact.json";
 import siteData from "../data/site.json";
+import {
+  ANALYTICS_EVENTS,
+  TrackedLink,
+  TrackedSection,
+  captureAppError,
+  identifyLead,
+  trackEvent,
+} from "./analytics";
 import { ArrowRight, GitHubIcon, InstagramIcon, LinkedInIcon, Mail, MapPin, Sparkles } from "./icons";
 import { useToast } from "./toast";
 
@@ -34,6 +42,16 @@ export function Contact() {
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
+  const hasStartedFormRef = useRef(false);
+
+  const handleFormFocus = () => {
+    if (hasStartedFormRef.current) return;
+    hasStartedFormRef.current = true;
+    trackEvent(ANALYTICS_EVENTS.CONTACT_FORM_STARTED, {
+      project_type: formData.projectType,
+      budget: formData.budget,
+    });
+  };
 
   const renderDetailIcon = (iconName: string) => {
     switch (iconName) {
@@ -145,6 +163,12 @@ export function Contact() {
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
 
+      trackEvent(ANALYTICS_EVENTS.CONTACT_FORM_VALIDATION_ERROR, {
+        error_fields: Object.keys(errors),
+        project_type: formData.projectType,
+        budget: formData.budget,
+      });
+
       const firstError = errors.name || errors.email || errors.message;
       toast.error("Please check your details", firstError);
 
@@ -194,11 +218,25 @@ export function Contact() {
         throw new Error(data.error || fallbackReason);
       }
 
+      identifyLead({
+        email: formData.email,
+        name: formData.name,
+        projectType: formData.projectType,
+        budget: formData.budget,
+      });
+
+      trackEvent(ANALYTICS_EVENTS.CONTACT_FORM_SUBMITTED, {
+        project_type: formData.projectType,
+        budget: formData.budget,
+        message_length: formData.message.trim().length,
+      });
+
       toast.success(
         "Message Sent Successfully!",
         data.message || "Thank you! Your message has been received. I will get back to you soon."
       );
 
+      hasStartedFormRef.current = false;
       setFormData({
         name: "",
         email: "",
@@ -223,6 +261,13 @@ export function Contact() {
         }
       }
 
+      trackEvent(ANALYTICS_EVENTS.CONTACT_FORM_FAILED, {
+        reason: errTitle,
+        project_type: formData.projectType,
+        budget: formData.budget,
+      });
+      captureAppError(err, { feature: "contact_form_submit" });
+
       toast.error(errTitle, errMessage);
     } finally {
       clearTimeout(timeoutId);
@@ -231,7 +276,7 @@ export function Contact() {
   };
 
   return (
-    <section className="contact-section" id="contact">
+    <TrackedSection className="contact-section" id="contact" sectionName="Contact">
       <div className="container contact-layout">
         <div className="contact-copy">
           <p className="section-kicker">{kicker}</p>
@@ -259,16 +304,27 @@ export function Contact() {
               );
 
               if (detail.href) {
+                const isEmail = detail.id === "email";
                 return (
-                  <a
+                  <TrackedLink
                     key={detail.id}
                     className="contact-detail"
                     href={detail.href}
                     target={detail.href.startsWith("http") ? "_blank" : undefined}
                     rel={detail.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                    eventName={
+                      isEmail
+                        ? ANALYTICS_EVENTS.EMAIL_CLICKED
+                        : ANALYTICS_EVENTS.SOCIAL_CLICKED
+                    }
+                    eventProperties={{
+                      location: "contact",
+                      platform: detail.id,
+                      label: detail.label,
+                    }}
                   >
                     {inner}
-                  </a>
+                  </TrackedLink>
                 );
               }
 
@@ -287,7 +343,12 @@ export function Contact() {
             <span>{form.headerNote}</span>
           </div>
 
-          <form id="contact-form" onSubmit={handleSubmit} noValidate>
+          <form
+            id="contact-form"
+            onFocusCapture={handleFormFocus}
+            onSubmit={handleSubmit}
+            noValidate
+          >
             {/* Anti-spam honeypot configured with non-semantic name so browser autofill ignores it */}
             <div className="honeypot" aria-hidden="true">
               <label htmlFor="contact_hp_x7k">Verification</label>
@@ -428,6 +489,6 @@ export function Contact() {
           </form>
         </div>
       </div>
-    </section>
+    </TrackedSection>
   );
 }
