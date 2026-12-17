@@ -19,6 +19,7 @@ import { ADMIN_NAV_ITEMS, AdminSectionId, resolveAdminSection } from "./types";
 interface AdminSidebarProps {
   unreadCount: number;
   isSupabaseConnected: boolean;
+  dbReachable: boolean;
   isOpen: boolean;
   onClose: () => void;
   onLogout: () => void;
@@ -38,6 +39,7 @@ const SECTION_ICONS: Record<AdminSectionId, React.ReactNode> = {
 export function AdminSidebar({
   unreadCount,
   isSupabaseConnected,
+  dbReachable,
   isOpen,
   onClose,
   onLogout,
@@ -108,8 +110,20 @@ export function AdminSidebar({
                   )}
                   {item.id === "database" && (
                     <span
-                      className={`admin-nav-dot ${isSupabaseConnected ? "online" : "offline"}`}
-                      title={isSupabaseConnected ? "Supabase Connected" : "In-Memory Fallback"}
+                      className={`admin-nav-dot ${
+                        !isSupabaseConnected
+                          ? "offline"
+                          : dbReachable
+                          ? "online"
+                          : "error"
+                      }`}
+                      title={
+                        !isSupabaseConnected
+                          ? "In-Memory Fallback"
+                          : dbReachable
+                          ? "Supabase Connected"
+                          : "Supabase Unreachable / Paused"
+                      }
                     />
                   )}
                 </Link>

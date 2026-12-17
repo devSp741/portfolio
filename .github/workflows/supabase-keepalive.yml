@@ -1,0 +1,25 @@
+name: Supabase Keep-Alive Ping
+
+on:
+  schedule:
+    # Runs every 2 days at 08:00 UTC to keep Supabase Free Tier active (< 7 day threshold)
+    - cron: "0 8 */2 * *"
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ping Portfolio Health & Database Keep-Alive
+        run: |
+          echo "Pinging https://satyam75.vercel.app/api/health ..."
+          STATUS=$(curl -sS -m 20 -o /tmp/health.json -w "%{http_code}" "https://satyam75.vercel.app/api/health")
+          cat /tmp/health.json
+          echo ""
+          echo "HTTP Status: $STATUS"
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::Health check failed with status $STATUS! Check Supabase project status."
+            exit 1
+          fi
+

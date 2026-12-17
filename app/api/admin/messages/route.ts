@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { authenticateAdminRequest } from "../../../../lib/admin-auth";
 import {
-  getMessages,
+  getMessagesWithStatus,
   markMessageRead,
   deleteMessage,
   isSupabaseConfigured,
@@ -13,10 +13,12 @@ export async function GET(request: Request) {
   }
 
   try {
-    const messages = await getMessages();
+    const { messages, dbReachable, dbError } = await getMessagesWithStatus();
     return NextResponse.json({
       success: true,
       isSupabaseConnected: isSupabaseConfigured(),
+      dbReachable,
+      dbError: dbError || null,
       total: messages.length,
       unread: messages.filter((m) => !m.is_read).length,
       messages,

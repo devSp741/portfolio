@@ -7,6 +7,7 @@ interface AdminStatsProps {
   unread: number;
   read: number;
   isSupabaseConnected: boolean;
+  dbReachable: boolean;
   activeFilter: MessageFilterStatus;
   onSelectFilter: (filter: MessageFilterStatus) => void;
 }
@@ -19,9 +20,28 @@ export function AdminStats({
   unread,
   read,
   isSupabaseConnected,
+  dbReachable,
   activeFilter,
   onSelectFilter,
 }: AdminStatsProps) {
+  const storageDotClass = !isSupabaseConnected
+    ? "demo"
+    : dbReachable
+    ? "live"
+    : "error";
+
+  const storageLabel = !isSupabaseConnected
+    ? "In-Memory"
+    : dbReachable
+    ? "Supabase DB"
+    : "DB Paused / Offline";
+
+  const storageHint = !isSupabaseConnected
+    ? "Temporary demo memory"
+    : dbReachable
+    ? "Persistent cloud PostgreSQL"
+    : "Resume project or wait for DNS";
+
   return (
     <div className="admin-stats-grid">
       <button
@@ -62,16 +82,13 @@ export function AdminStats({
         <span className="admin-stat-label">Storage Engine</span>
         <div className="admin-stat-storage">
           <span
-            className={`admin-status-dot ${isSupabaseConnected ? "live" : "demo"}`}
+            className={`admin-status-dot ${storageDotClass}`}
             aria-hidden="true"
           />
-          <strong>{isSupabaseConnected ? "Supabase DB" : "In-Memory"}</strong>
+          <strong>{storageLabel}</strong>
         </div>
-        <span className="admin-stat-hint">
-          {isSupabaseConnected ? "Persistent cloud PostgreSQL" : "Temporary demo memory"}
-        </span>
+        <span className="admin-stat-hint">{storageHint}</span>
       </div>
     </div>
   );
 }
-

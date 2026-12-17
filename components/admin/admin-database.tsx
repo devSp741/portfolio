@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Database, Terminal } from "../icons";
+import { Check, Copy, Database, RefreshCw, ShieldCheck, Terminal } from "../icons";
 import { useToast } from "../toast";
 import { useAdminData } from "./admin-context";
 
@@ -44,16 +44,15 @@ const ENV_KEYS = [
   { key: "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID", desc: "Firebase Cloud Messaging sender ID" },
   { key: "NEXT_PUBLIC_FIREBASE_APP_ID", desc: "Firebase Web App ID" },
   { key: "NEXT_PUBLIC_FIREBASE_VAPID_KEY", desc: "Web Push certificate VAPID key pair" },
-  { key: "NEXT_PUBLIC_POSTHOG_KEY", desc: "PostHog Project API key (phc_...)" },
-  { key: "NEXT_PUBLIC_POSTHOG_HOST", desc: "PostHog Ingestion Host (https://us.i.posthog.com)" },
 ];
 
 /**
- * Displays live database health, required env checklist, and copyable SQL schema.
+ * Displays live database health, auto keep-alive protection, env checklist, and copyable SQL schema.
  */
 export function AdminDatabase() {
-  const { isSupabaseConnected, messages } = useAdminData();
+  const { isSupabaseConnected, dbReachable, dbError, messages, refreshMessages } = useAdminData();
   const [copiedSql, setCopiedSql] = useState(false);
+  const [isPinging, setIsPinging] = useState(false);
   const toast = useToast();
 
   const handleCopySql = () => {
@@ -63,6 +62,48 @@ export function AdminDatabase() {
     setTimeout(() => setCopiedSql(false), 2000);
   };
 
+  const handlePingDb = async () => {
+    setIsPinging(true);
+    try {
+      const res = await fetch("/api/health", { cache: "no-store" });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        toast.success(
+          "Database Alive!",
+          `Supabase responded in ${data.latencyMs}ms.`
+        );
+        await refreshMessages(false);
+      } else {
+        toast.error(
+          "Database Unreachable",
+          data.error || "Supabase project may still be resuming."
+        );
+      }
+    } catch {
+      toast.error("Ping Failed", "Could not reach /api/health.");
+    } finally {
+      setIsPinging(false);
+    }
+  };
+
+  const statusChipClass = !isSupabaseConnected
+    ? "demo"
+    : dbReachable
+    ? "live"
+    : "error";
+
+  const statusTitle = !isSupabaseConnected
+    ? "Running in In-Memory Demo Mode"
+    : dbReachable
+    ? "Supabase PostgreSQL Connected"
+    : "Supabase Project Unreachable / Paused";
+
+  const statusDescription = !isSupabaseConnected
+    ? "Supabase environment variables not detected. Add keys to .env.local and Vercel to persist messages."
+    : dbReachable
+    ? `Cloud persistence active — ${messages.length} stored rows synced via REST API (8.5s timeout guard enabled).`
+    : dbError || "Supabase did not respond. Resume the project in Supabase Dashboard and retry.";
+
   return (
     <div className="admin-section">
       <div className="admin-panel-card">
@@ -71,22 +112,47 @@ export function AdminDatabase() {
             <Database size={20} />
           </div>
           <div>
-            <h3>
-              {isSupabaseConnected
-                ? "Supabase PostgreSQL Connected"
-                : "Running in In-Memory Demo Mode"}
-            </h3>
-            <p>
-              {isSupabaseConnected
-                ? `Cloud persistence active — ${messages.length} stored rows synced via REST API (8.5s timeout guard enabled).`
-                : "Supabase environment variables not detected. Add keys to .env.local and Vercel to persist messages."}
-            </p>
+            <h3>{statusTitle}</h3>
+            <p>{statusDescription}</p>
           </div>
-          <span className={`admin-status-chip ${isSupabaseConnected ? "live" : "demo"}`}>
-            <span className="admin-status-dot" aria-hidden="true" />
-            <span>{isSupabaseConnected ? "Connected" : "Demo Mode"}</span>
-          </span>
+          <div className="admin-topbar-right">
+            <span className={`admin-status-chip ${statusChipClass}`}>
+              <span className="admin-status-dot" aria-hidden="true" />
+              <span>
+                {!isSupabaseConnected
+                  ? "Demo Mode"
+                  : dbReachable
+                  ? "Connected"
+                  : "Unreachable"}
+              </span>
+            </span>
+            <button
+              type="button"
+              disabled={isPinging}
+              onClick={handlePingDb}
+              className="admin-btn admin-btn-secondary admin-btn-sm"
+            >
+              <RefreshCw size={13} className={isPinging ? "admin-spin" : ""} aria-hidden="true" />
+              <span>{isPinging ? "Pinging..." : "Ping DB"}</span>
+            </button>
+          </div>
         </div>
+      </div>
+
+      {/* Auto Keep-Alive Guard Info */}
+      <div className="admin-panel-card">
+        <div className="admin-panel-head">
+          <div className="admin-panel-title-group">
+            <ShieldCheck size={15} aria-hidden="true" />
+            <h3>Auto Keep-Alive Protection</h3>
+          </div>
+          <code>/api/health</code>
+        </div>
+        <p className="admin-panel-sub">
+          Supabase Free Tier 7 din ki inactivity par pause ho jata hai. Isse rokne ke liye{" "}
+          <strong>Vercel Daily Cron</strong> (<code>0 9 * * *</code>) aur{" "}
+          <strong>GitHub Actions Keep-Alive</strong> (<code>0 8 */2 * *</code>) configured hain jo har roz database ko lightweight query bhej kar active rakhte hain.
+        </p>
       </div>
 
       <div className="admin-panel-card">

@@ -2,6 +2,7 @@ import {
   DatabaseServiceError,
   isSupabaseConfigured,
   mapSupabaseHttpError,
+  mapSupabaseNetworkError,
   supabaseFetch,
 } from "./supabase-rest";
 
@@ -53,16 +54,7 @@ export async function saveMessage(data: {
       });
     } catch (err) {
       console.error("Error communicating with Supabase:", err);
-      if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
-        throw new DatabaseServiceError(
-          "Database took too long to respond (connection timed out). Please try again in a few seconds.",
-          504
-        );
-      }
-      throw new DatabaseServiceError(
-        "Unable to reach the database server right now. Please try again shortly or email directly.",
-        503
-      );
+      throw mapSupabaseNetworkError(err);
     }
 
     if (res) {
@@ -97,22 +89,50 @@ export async function saveMessage(data: {
   return { success: true, id: newMsg.id };
 }
 
-export async function getMessages(): Promise<ContactMessage[]> {
+export async function getMessagesWithStatus(): Promise<{
+  messages: ContactMessage[];
+  dbReachable: boolean;
+  dbError?: string;
+}> {
   if (isSupabaseConfigured()) {
     try {
       const res = await supabaseFetch("contact_messages?select=*&order=created_at.desc");
       if (res?.ok) {
-        return (await res.json()) as ContactMessage[];
+        return {
+          messages: (await res.json()) as ContactMessage[],
+          dbReachable: true,
+        };
       }
       if (res) {
-        console.error("Supabase fetch messages error:", await res.text());
+        const errText = await res.text();
+        console.error(`Supabase fetch messages error (${res.status}):`, errText);
+        const mapped = mapSupabaseHttpError(res.status, errText);
+        return {
+          messages: [],
+          dbReachable: false,
+          dbError: mapped.userMessage,
+        };
       }
     } catch (err) {
       console.error("Failed to fetch messages from Supabase:", err);
+      const mapped = mapSupabaseNetworkError(err);
+      return {
+        messages: [],
+        dbReachable: false,
+        dbError: mapped.userMessage,
+      };
     }
   }
 
-  return globalThis.__contact_messages_store || [];
+  return {
+    messages: globalThis.__contact_messages_store || [],
+    dbReachable: true,
+  };
+}
+
+export async function getMessages(): Promise<ContactMessage[]> {
+  const { messages } = await getMessagesWithStatus();
+  return messages;
 }
 
 export async function markMessageRead(id: string): Promise<boolean> {

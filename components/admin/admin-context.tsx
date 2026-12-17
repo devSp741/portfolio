@@ -6,6 +6,8 @@ import { ContactMessage } from "../../lib/messages";
 export interface AdminDataContextValue {
   messages: ContactMessage[];
   isSupabaseConnected: boolean;
+  dbReachable: boolean;
+  dbError: string | null;
   isLoading: boolean;
   getAuthHeaders: () => Record<string, string>;
   refreshMessages: (showNotification?: boolean) => Promise<void>;
@@ -35,4 +37,3 @@ export function useAdminData() {
   }
   return ctx;
 }
-

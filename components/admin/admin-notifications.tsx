@@ -20,6 +20,8 @@ interface PushStatusPayload {
   missingClientKeys: string[];
   firebaseProjectId: string | null;
   tableMissing: boolean;
+  dbReachable?: boolean;
+  dbError?: string | null;
   tokens: AdminPushToken[];
 }
 
@@ -271,6 +273,26 @@ export function AdminNotifications() {
               <code key={keyName}>{keyName}</code>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Database Unreachable Notice */}
+      {status && status.dbReachable === false && (
+        <div className="admin-error-banner">
+          <div>
+            <strong>Supabase Database Unreachable</strong>
+            <p>
+              {status.dbError ||
+                "Supabase project may still be resuming or paused. Device tokens cannot be loaded or saved until DNS/DB is active."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={reloadStatus}
+            className="admin-btn admin-btn-danger admin-btn-sm"
+          >
+            <span>Retry</span>
+          </button>
         </div>
       )}
 

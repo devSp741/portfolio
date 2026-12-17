@@ -1,4 +1,10 @@
-import { DatabaseServiceError, isSupabaseConfigured, supabaseFetch } from "./supabase-rest";
+import {
+  DatabaseServiceError,
+  isSupabaseConfigured,
+  mapSupabaseHttpError,
+  mapSupabaseNetworkError,
+  supabaseFetch,
+} from "./supabase-rest";
 
 export interface AdminPushToken {
   id: string;
@@ -29,27 +35,55 @@ function isMissingTableResponse(status: number, bodyText: string): boolean {
 export async function getPushTokens(): Promise<{
   tokens: AdminPushToken[];
   tableMissing: boolean;
+  dbReachable: boolean;
+  dbError?: string;
 }> {
   if (isSupabaseConfigured()) {
     try {
       const res = await supabaseFetch("admin_fcm_tokens?select=*&order=updated_at.desc");
       if (res) {
         if (res.ok) {
-          return { tokens: (await res.json()) as AdminPushToken[], tableMissing: false };
+          return {
+            tokens: (await res.json()) as AdminPushToken[],
+            tableMissing: false,
+            dbReachable: true,
+          };
         }
         const errText = await res.text();
         if (isMissingTableResponse(res.status, errText)) {
-          return { tokens: [], tableMissing: true };
+          return {
+            tokens: [],
+            tableMissing: true,
+            dbReachable: true,
+          };
         }
         console.error("Supabase getPushTokens error:", errText);
+        const mapped = mapSupabaseHttpError(res.status, errText);
+        return {
+          tokens: [],
+          tableMissing: false,
+          dbReachable: false,
+          dbError: mapped.userMessage,
+        };
       }
     } catch (err) {
       console.error("Failed to load push tokens from Supabase:", err);
+      const mapped = mapSupabaseNetworkError(err);
+      return {
+        tokens: [],
+        tableMissing: false,
+        dbReachable: false,
+        dbError: mapped.userMessage,
+      };
     }
-    return { tokens: [], tableMissing: false };
+    return { tokens: [], tableMissing: false, dbReachable: false };
   }
 
-  return { tokens: globalThis.__admin_fcm_tokens_store || [], tableMissing: false };
+  return {
+    tokens: globalThis.__admin_fcm_tokens_store || [],
+    tableMissing: false,
+    dbReachable: true,
+  };
 }
 
 export async function savePushToken(input: {
@@ -63,19 +97,25 @@ export async function savePushToken(input: {
   const now = new Date().toISOString();
 
   if (isSupabaseConfigured()) {
-    const res = await supabaseFetch("admin_fcm_tokens?on_conflict=token", {
-      method: "POST",
-      extraHeaders: {
-        "Content-Type": "application/json",
-        Prefer: "resolution=merge-duplicates,return=representation",
-      },
-      body: JSON.stringify({
-        token: cleanToken,
-        device_label: deviceLabel,
-        user_agent: userAgent,
-        updated_at: now,
-      }),
-    });
+    let res: Response | null;
+    try {
+      res = await supabaseFetch("admin_fcm_tokens?on_conflict=token", {
+        method: "POST",
+        extraHeaders: {
+          "Content-Type": "application/json",
+          Prefer: "resolution=merge-duplicates,return=representation",
+        },
+        body: JSON.stringify({
+          token: cleanToken,
+          device_label: deviceLabel,
+          user_agent: userAgent,
+          updated_at: now,
+        }),
+      });
+    } catch (err) {
+      console.error("Supabase savePushToken network error:", err);
+      throw mapSupabaseNetworkError(err);
+    }
 
     if (res) {
       if (!res.ok) {
@@ -86,7 +126,8 @@ export async function savePushToken(input: {
             428
           );
         }
-        throw new DatabaseServiceError(`Failed to store FCM token (${res.status}).`, 502);
+        console.error(`Supabase savePushToken HTTP error (${res.status}):`, errText);
+        throw mapSupabaseHttpError(res.status, errText);
       }
 
       const rows = (await res.json()) as AdminPushToken[];
@@ -137,4 +178,3 @@ export async function deletePushToken(tokenOrId: { id?: string; token?: string }
   }
   return true;
 }
-

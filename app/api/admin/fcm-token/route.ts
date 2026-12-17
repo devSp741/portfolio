@@ -30,7 +30,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const [{ tokens, tableMissing }, clientStatus] = await Promise.all([
+    const [{ tokens, tableMissing, dbReachable, dbError }, clientStatus] = await Promise.all([
       getPushTokens(),
       Promise.resolve(getClientEnvStatus()),
     ]);
@@ -40,6 +40,8 @@ export async function GET(request: Request) {
       serverConfigured: isFirebaseServerConfigured(),
       firebaseProjectId: getFirebaseProjectId(),
       tableMissing,
+      dbReachable,
+      dbError: dbError || null,
       tokens,
       ...clientStatus,
     });

@@ -14,7 +14,7 @@ const emptySubscribe = () => () => {};
 
 /**
  * Persistent layout shell for all /admin/* routes.
- * Handles authentication, shared inbox data state, foreground push listening, and responsive navigation.
+ * Handles authentication, shared inbox data state, DB health state, and foreground push listening.
  */
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const isHydrated = useSyncExternalStore(
@@ -30,6 +30,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(false);
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [isSupabaseConnected, setIsSupabaseConnected] = useState(false);
+  const [dbReachable, setDbReachable] = useState(true);
+  const [dbError, setDbError] = useState<string | null>(null);
 
   const fetchMessages = useCallback(
     async (showNotification = false) => {
@@ -51,8 +53,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         const data = await res.json();
         setMessages(data.messages || []);
         setIsSupabaseConnected(Boolean(data.isSupabaseConnected));
+        setDbReachable(data.dbReachable !== false);
+        setDbError(data.dbError || null);
+
         if (showNotification) {
-          toast.info("Inbox Refreshed", `Loaded ${data.messages?.length || 0} messages.`);
+          if (data.isSupabaseConnected && data.dbReachable === false) {
+            toast.error("Database Unreachable", data.dbError || "Check Supabase project status.");
+          } else {
+            toast.info("Inbox Refreshed", `Loaded ${data.messages?.length || 0} messages.`);
+          }
         }
       } catch (err) {
         toast.error("Fetch Error", err instanceof Error ? err.message : "Network error.");
@@ -83,6 +92,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         if (isMounted) {
           setMessages(data.messages || []);
           setIsSupabaseConnected(Boolean(data.isSupabaseConnected));
+          setDbReachable(data.dbReachable !== false);
+          setDbError(data.dbError || null);
         }
       })
       .catch(() => {
@@ -193,6 +204,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     () => ({
       messages,
       isSupabaseConnected,
+      dbReachable,
+      dbError,
       isLoading,
       getAuthHeaders,
       refreshMessages: fetchMessages,
@@ -203,6 +216,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     [
       messages,
       isSupabaseConnected,
+      dbReachable,
+      dbError,
       isLoading,
       getAuthHeaders,
       fetchMessages,
@@ -228,6 +243,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <AdminSidebar
           unreadCount={unreadCount}
           isSupabaseConnected={isSupabaseConnected}
+          dbReachable={dbReachable}
           isOpen={isSidebarOpen}
           onClose={() => setIsSidebarOpen(false)}
           onLogout={handleLogout}
@@ -237,6 +253,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <AdminTopbar
             isLoading={isLoading}
             isSupabaseConnected={isSupabaseConnected}
+            dbReachable={dbReachable}
             onOpenSidebar={() => setIsSidebarOpen(true)}
             onRefresh={() => fetchMessages(true)}
           />

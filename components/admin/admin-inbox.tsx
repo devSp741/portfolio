@@ -16,6 +16,9 @@ export function AdminInbox() {
   const {
     messages,
     isSupabaseConnected,
+    dbReachable,
+    dbError,
+    refreshMessages,
     markRead,
     deleteMessage,
     copyEmail,
@@ -51,9 +54,29 @@ export function AdminInbox() {
         unread={unreadCount}
         read={readCount}
         isSupabaseConnected={isSupabaseConnected}
+        dbReachable={dbReachable}
         activeFilter={filterStatus}
         onSelectFilter={setFilterStatus}
       />
+
+      {isSupabaseConnected && !dbReachable && (
+        <div className="admin-error-banner">
+          <div>
+            <strong>Supabase Database Unreachable</strong>
+            <p>
+              {dbError ||
+                "Supabase project may still be resuming or paused. Your old data is safe — wait a few minutes after resuming and click Retry."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => refreshMessages(true)}
+            className="admin-btn admin-btn-danger admin-btn-sm"
+          >
+            <span>Retry Connection</span>
+          </button>
+        </div>
+      )}
 
       {!isSupabaseConnected && (
         <div className="admin-warning-banner">
@@ -93,12 +116,16 @@ export function AdminInbox() {
             <Inbox size={22} />
           </div>
           <h3>
-            {messages.length === 0
+            {isSupabaseConnected && !dbReachable
+              ? "Waiting for Supabase database"
+              : messages.length === 0
               ? "No messages received yet"
               : "No matching messages found"}
           </h3>
           <p>
-            {messages.length === 0
+            {isSupabaseConnected && !dbReachable
+              ? "Database resume hone ke baad DNS propagate hone me 2-15 minute lag sakte hain."
+              : messages.length === 0
               ? "Portfolio contact form se message bhej kar test karein — data turant yahan dikhega."
               : "Search query ya filter tab change karke dobara check karein."}
           </p>

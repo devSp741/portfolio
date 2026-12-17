@@ -7,6 +7,7 @@ import { resolveAdminSection } from "./types";
 interface AdminTopbarProps {
   isLoading: boolean;
   isSupabaseConnected: boolean;
+  dbReachable: boolean;
   onOpenSidebar: () => void;
   onRefresh: () => void;
 }
@@ -17,11 +18,24 @@ interface AdminTopbarProps {
 export function AdminTopbar({
   isLoading,
   isSupabaseConnected,
+  dbReachable,
   onOpenSidebar,
   onRefresh,
 }: AdminTopbarProps) {
   const pathname = usePathname();
   const currentMeta = resolveAdminSection(pathname);
+
+  const chipState = !isSupabaseConnected
+    ? "demo"
+    : dbReachable
+    ? "live"
+    : "error";
+
+  const chipLabel = !isSupabaseConnected
+    ? "Demo Store"
+    : dbReachable
+    ? "Supabase Live"
+    : "DB Unreachable";
 
   return (
     <header className="admin-topbar">
@@ -43,13 +57,17 @@ export function AdminTopbar({
 
       <div className="admin-topbar-right">
         <div
-          className={`admin-status-chip ${isSupabaseConnected ? "live" : "demo"}`}
-          title={isSupabaseConnected ? "Connected to Supabase PostgreSQL" : "Demo in-memory mode"}
+          className={`admin-status-chip ${chipState}`}
+          title={
+            chipState === "live"
+              ? "Connected to Supabase PostgreSQL"
+              : chipState === "error"
+              ? "Supabase configured but unreachable or paused"
+              : "Demo in-memory mode"
+          }
         >
           <span className="admin-status-dot" aria-hidden="true" />
-          <span className="admin-status-label">
-            {isSupabaseConnected ? "Supabase Live" : "Demo Store"}
-          </span>
+          <span className="admin-status-label">{chipLabel}</span>
         </div>
 
         <button
