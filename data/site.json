@@ -65,6 +65,18 @@
     { "label": "Capabilities", "href": "#approach" },
     { "label": "Contact", "href": "#contact" }
   ],
+  "toolsMenu": {
+    "label": "Tools",
+    "items": [
+      {
+        "id": "timeline",
+        "label": "Timeline Explorer",
+        "description": "Inspect Google Maps travel history, daily routes & timestamps privately",
+        "href": "/tools/timeline",
+        "icon": "route"
+      }
+    ]
+  },
   "talkButton": {
     "label": "Let's Talk",
     "href": "#contact"

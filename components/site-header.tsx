@@ -1,19 +1,32 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import siteData from "../data/site.json";
 import { ANALYTICS_EVENTS, trackEvent } from "./analytics";
-import { ArrowRight, Menu, X } from "./icons";
+import { ArrowRight, ChevronDown, Menu, Route, Wrench, X } from "./icons";
 
 export function SiteHeader() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const isHomePage = pathname === "/";
+
   const [isOpen, setIsOpen] = useState(false);
+  const [isToolsOpen, setIsToolsOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("#home");
-  const { brand, navigation, talkButton } = siteData;
+  const { brand, navigation, toolsMenu, talkButton } = siteData;
 
   const isClickingRef = useRef(false);
   const clickTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const toolsCloseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!isHomePage) {
+      return;
+    }
+
     const sectionIds = navigation
       .map((item) => item.href.replace("#", ""))
       .filter(Boolean);
@@ -27,14 +40,12 @@ export function SiteHeader() {
 
       if (!ticking) {
         window.requestAnimationFrame(() => {
-          // Near the very top, activate Home
           if (window.scrollY < 80) {
             setActiveSection("#home");
             ticking = false;
             return;
           }
 
-          // If scrolled to the bottom of the page, activate Contact
           if (
             window.innerHeight + window.scrollY >=
             document.documentElement.scrollHeight - 60
@@ -44,7 +55,6 @@ export function SiteHeader() {
             return;
           }
 
-          // Check sections with offset
           const scrollPosition = window.scrollY + 140;
 
           for (let i = sectionIds.length - 1; i >= 0; i--) {
@@ -75,17 +85,41 @@ export function SiteHeader() {
         clearTimeout(clickTimeoutRef.current);
       }
     };
-  }, [navigation]);
+  }, [isHomePage, navigation]);
+
+  useEffect(() => {
+    const handleOutsideOrEsc = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent) {
+        if (e.key === "Escape") {
+          setIsToolsOpen(false);
+          setIsOpen(false);
+        }
+        return;
+      }
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsToolsOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideOrEsc);
+    document.addEventListener("keydown", handleOutsideOrEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideOrEsc);
+      document.removeEventListener("keydown", handleOutsideOrEsc);
+      if (toolsCloseTimeoutRef.current) {
+        clearTimeout(toolsCloseTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const handleNavClick = (
     e: React.MouseEvent<HTMLAnchorElement>,
     href: string,
     meta?: { location: string; label: string }
   ) => {
-    e.preventDefault();
     const wasMobileMenuOpen = isOpen;
-    setActiveSection(href);
     setIsOpen(false);
+    setIsToolsOpen(false);
 
     if (meta) {
       const eventName =
@@ -100,7 +134,15 @@ export function SiteHeader() {
       });
     }
 
-    // Lock scroll-spy updates during the programmatic smooth scroll
+    if (!isHomePage) {
+      e.preventDefault();
+      router.push(href === "#home" ? "/" : `/${href}`);
+      return;
+    }
+
+    e.preventDefault();
+    setActiveSection(href);
+
     isClickingRef.current = true;
     if (clickTimeoutRef.current) {
       clearTimeout(clickTimeoutRef.current);
@@ -119,18 +161,43 @@ export function SiteHeader() {
       });
     }
 
-    // Release the lock after the smooth scroll animation completes
     clickTimeoutRef.current = setTimeout(() => {
       isClickingRef.current = false;
     }, 850);
   };
+
+  const openToolsHover = () => {
+    if (typeof window !== "undefined" && window.innerWidth <= 680) return;
+    if (toolsCloseTimeoutRef.current) {
+      clearTimeout(toolsCloseTimeoutRef.current);
+    }
+    setIsToolsOpen(true);
+  };
+
+  const closeToolsHover = () => {
+    if (typeof window !== "undefined" && window.innerWidth <= 680) return;
+    toolsCloseTimeoutRef.current = setTimeout(() => {
+      setIsToolsOpen(false);
+    }, 160);
+  };
+
+  const renderToolIcon = (iconName: string) => {
+    switch (iconName) {
+      case "route":
+        return <Route size={15} aria-hidden="true" />;
+      default:
+        return <Wrench size={15} aria-hidden="true" />;
+    }
+  };
+
+  const isToolsRoute = pathname.startsWith("/tools");
 
   return (
     <header className="site-header">
       <div className="container nav">
         <a
           className="brand"
-          href="#home"
+          href={isHomePage ? "#home" : "/"}
           aria-label={`${brand.fullName} home`}
           onClick={(e) =>
             handleNavClick(e, "#home", { location: "header_brand", label: "Home" })
@@ -146,11 +213,11 @@ export function SiteHeader() {
           aria-label="Main navigation"
         >
           {navigation.map((item) => {
-            const isActive = activeSection === item.href;
+            const isActive = isHomePage && activeSection === item.href;
             return (
               <a
                 key={item.label}
-                href={item.href}
+                href={isHomePage ? item.href : `/${item.href}`}
                 className={isActive ? "active" : ""}
                 onClick={(e) =>
                   handleNavClick(e, item.href, {
@@ -163,11 +230,66 @@ export function SiteHeader() {
               </a>
             );
           })}
+
+          {toolsMenu && toolsMenu.items?.length > 0 && (
+            <div
+              ref={dropdownRef}
+              className={`nav-dropdown${isToolsOpen ? " open" : ""}`}
+              onMouseEnter={openToolsHover}
+              onMouseLeave={closeToolsHover}
+            >
+              <button
+                type="button"
+                className={`nav-dropdown-trigger${isToolsRoute ? " active" : ""}`}
+                aria-expanded={isToolsOpen}
+                aria-haspopup="menu"
+                onClick={() => setIsToolsOpen((prev) => !prev)}
+              >
+                <span>{toolsMenu.label}</span>
+                <ChevronDown
+                  size={13}
+                  className={`nav-dropdown-chevron${isToolsOpen ? " rotated" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <div className="nav-dropdown-panel" role="menu" aria-label="Developer Tools">
+                {toolsMenu.items.map((tool) => {
+                  const isCurrentTool = pathname === tool.href;
+                  return (
+                    <Link
+                      key={tool.id}
+                      href={tool.href}
+                      role="menuitem"
+                      className={`nav-dropdown-item${isCurrentTool ? " current" : ""}`}
+                      onClick={() => {
+                        setIsToolsOpen(false);
+                        setIsOpen(false);
+                        trackEvent(ANALYTICS_EVENTS.NAV_CLICKED, {
+                          location: "header_tools_dropdown",
+                          label: tool.label,
+                          href: tool.href,
+                        });
+                      }}
+                    >
+                      <span className="nav-dropdown-icon">
+                        {renderToolIcon(tool.icon)}
+                      </span>
+                      <span className="nav-dropdown-copy">
+                        <strong>{tool.label}</strong>
+                        <small>{tool.description}</small>
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </nav>
 
         <a
           className="talk-link"
-          href={talkButton.href}
+          href={isHomePage ? talkButton.href : `/${talkButton.href}`}
           onClick={(e) =>
             handleNavClick(e, talkButton.href, {
               location: "header",

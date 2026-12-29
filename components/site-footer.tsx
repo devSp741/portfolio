@@ -1,9 +1,10 @@
+import Link from "next/link";
 import siteData from "../data/site.json";
 import { ANALYTICS_EVENTS, TrackedLink } from "./analytics";
 import { ArrowUp, GitHubIcon, InstagramIcon, LinkedInIcon, Mail, TwitterIcon } from "./icons";
 
 export function SiteFooter() {
-  const { brand, navigation, socials } = siteData;
+  const { brand, navigation, toolsMenu, socials } = siteData;
 
   const renderSocialIcon = (iconName: string) => {
     switch (iconName) {
@@ -28,7 +29,7 @@ export function SiteFooter() {
         <div className="footer-left">
           <TrackedLink
             className="brand footer-brand"
-            href="#home"
+            href="/#home"
             aria-label="Back to top"
             eventName={ANALYTICS_EVENTS.NAV_CLICKED}
             eventProperties={{
@@ -73,7 +74,7 @@ export function SiteFooter() {
           {navigation.map((item) => (
             <TrackedLink
               key={item.label}
-              href={item.href}
+              href={`/${item.href}`}
               eventName={ANALYTICS_EVENTS.NAV_CLICKED}
               eventProperties={{
                 location: "footer_nav",
@@ -83,9 +84,14 @@ export function SiteFooter() {
               {item.label}
             </TrackedLink>
           ))}
+          {toolsMenu?.items?.[0] && (
+            <Link href={toolsMenu.items[0].href}>
+              {toolsMenu.label}
+            </Link>
+          )}
           <TrackedLink
             className="back-top"
-            href="#home"
+            href="/#home"
             aria-label="Back to top"
             eventName={ANALYTICS_EVENTS.NAV_CLICKED}
             eventProperties={{

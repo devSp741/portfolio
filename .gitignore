@@ -39,6 +39,11 @@ yarn-error.log*
 *firebase-adminsdk*.json
 serviceAccountKey.json
 
+# personal google timeline exports
+Timeline.json
+*Timeline*.json
+*timeline*.json
+
 # vercel
 .vercel
 
