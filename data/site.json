@@ -74,6 +74,13 @@
         "description": "Inspect Google Maps travel history, daily routes & timestamps privately",
         "href": "/tools/timeline",
         "icon": "route"
+      },
+      {
+        "id": "study",
+        "label": "AKTU Study System",
+        "description": "7-mark exam-ready notes, Hinglish explanations, diagrams & PYQs",
+        "href": "/study",
+        "icon": "book-open"
       }
     ]
   },

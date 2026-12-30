@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import siteData from "../data/site.json";
 import { ANALYTICS_EVENTS, trackEvent } from "./analytics";
-import { ArrowRight, ChevronDown, Menu, Route, Wrench, X } from "./icons";
+import { ArrowRight, BookOpen, ChevronDown, Menu, Route, Wrench, X } from "./icons";
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -185,12 +185,14 @@ export function SiteHeader() {
     switch (iconName) {
       case "route":
         return <Route size={15} aria-hidden="true" />;
+      case "book-open":
+        return <BookOpen size={15} aria-hidden="true" />;
       default:
         return <Wrench size={15} aria-hidden="true" />;
     }
   };
 
-  const isToolsRoute = pathname.startsWith("/tools");
+  const isToolsRoute = pathname.startsWith("/tools") || pathname.startsWith("/study");
 
   return (
     <header className="site-header">
